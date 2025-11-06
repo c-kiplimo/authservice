@@ -1,7 +1,8 @@
 package com.collicode.authservice.api
 
-
-import com.collicode.authservice.util.ApiResponse
+import com.collicode.common.api.successApiResponse
+import com.collicode.common.dto.APIResponse
+import com.collicode.common.util.AuditInfo
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
@@ -15,24 +16,27 @@ import reactor.core.publisher.Mono
 class OAuth2Controller {
 
     @GetMapping("/userinfo")
-    fun userInfo(@AuthenticationPrincipal oidcUser: OidcUser): Mono<ResponseEntity<ApiResponse>> {
+    fun userInfo(
+        @AuthenticationPrincipal oidcUser: OidcUser,
+        auditInfo: AuditInfo
+    ): Mono<ResponseEntity<APIResponse>> {
+        val userInfo = object {
+            val sub = oidcUser.subject
+            val name = oidcUser.fullName
+            val email = oidcUser.email
+            val emailVerified = oidcUser.emailVerified
+            val picture = oidcUser.picture
+        }
+
         return Mono.just(
-            ResponseEntity.ok(
-                ApiResponse.success(
-                    "User info", mapOf(
-                        "sub" to oidcUser.subject,
-                        "name" to oidcUser.fullName,
-                        "email" to oidcUser.email,
-                        "emailVerified" to oidcUser.emailVerified,
-                        "picture" to oidcUser.picture
-                    )
-                )
-            )
+            ResponseEntity.ok(successApiResponse(auditInfo, userInfo))
         )
     }
 
     @GetMapping("/authorize")
-    fun authorizationEndpoint(): Mono<ResponseEntity<ApiResponse>> {
-        return Mono.just(ResponseEntity.ok(ApiResponse.success("OAuth2 authorization endpoint")))
+    fun authorizationEndpoint(auditInfo: AuditInfo): Mono<ResponseEntity<APIResponse>> {
+        return Mono.just(
+            ResponseEntity.ok(successApiResponse(auditInfo, "OAuth2 authorization endpoint"))
+        )
     }
 }

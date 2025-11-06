@@ -8,7 +8,8 @@ import org.springframework.data.redis.core.ReactiveRedisTemplate
 import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer
 import org.springframework.data.redis.serializer.RedisSerializationContext
 import org.springframework.data.redis.serializer.StringRedisSerializer
-import org.springframework.session.data.redis.ReactiveRedisSessionRepository
+import org.springframework.session.MapSession
+import org.springframework.session.data.redis.ReactiveRedisIndexedSessionRepository
 import org.springframework.session.data.redis.config.annotation.web.server.EnableRedisWebSession
 import java.time.Duration
 
@@ -20,15 +21,31 @@ import java.time.Duration
 class SessionConfig {
 
     @Bean
-    fun reactiveRedisOperations(factory: ReactiveRedisConnectionFactory): ReactiveRedisOperations<String, Any> {
+    fun sessionRedisOperations(factory: ReactiveRedisConnectionFactory): ReactiveRedisOperations<String, Any> {
         val keySerializer = StringRedisSerializer()
-        val valueSerializer = Jackson2JsonRedisSerializer(Any::class.java)
+        val valueSerializer = Jackson2JsonRedisSerializer(MapSession::class.java)
 
-        val context = RedisSerializationContext
-            .newSerializationContext<String, Any>(keySerializer)
+        val contextMapSession = RedisSerializationContext
+            .newSerializationContext<String, MapSession>(keySerializer)
             .value(valueSerializer)
             .hashKey(keySerializer)
             .hashValue(valueSerializer)
+            .build()
+
+        @Suppress("UNCHECKED_CAST")
+        val contextAny = contextMapSession as RedisSerializationContext<String, Any>
+
+        return ReactiveRedisTemplate(factory, contextAny)
+    }
+
+    @Bean
+    fun keyEventsRedisTemplate(factory: ReactiveRedisConnectionFactory): ReactiveRedisTemplate<String, String> {
+        val keySerializer = StringRedisSerializer()
+        val valueSerializer = StringRedisSerializer()
+
+        val context = RedisSerializationContext
+            .newSerializationContext<String, String>(keySerializer)
+            .value(valueSerializer)
             .build()
 
         return ReactiveRedisTemplate(factory, context)
@@ -36,9 +53,10 @@ class SessionConfig {
 
     @Bean
     fun reactiveRedisSessionRepository(
-        redisOps: ReactiveRedisOperations<String, Any>
-    ): ReactiveRedisSessionRepository {
-        val repository = ReactiveRedisSessionRepository(redisOps)
+        sessionRedisOperations: ReactiveRedisOperations<String, Any>,
+        keyEventsRedisTemplate: ReactiveRedisTemplate<String, String>
+    ): ReactiveRedisIndexedSessionRepository {
+        val repository = ReactiveRedisIndexedSessionRepository(sessionRedisOperations, keyEventsRedisTemplate)
         repository.setDefaultMaxInactiveInterval(Duration.ofSeconds(1800))
         repository.setRedisKeyNamespace("spring:session:oauth2")
         return repository
