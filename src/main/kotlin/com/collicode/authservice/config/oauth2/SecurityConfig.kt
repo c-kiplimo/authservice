@@ -65,15 +65,6 @@ class SecurityConfig {
                         )
                     }
             }
-            .oauth2Login { oauth2Login ->
-                oauth2Login
-                    .authenticationSuccessHandler { webFilterExchange, _ ->
-                        val response = webFilterExchange.exchange.response
-                        response.statusCode = HttpStatus.SEE_OTHER
-                        response.headers.location = URI.create("/dashboard")
-                        Mono.empty()
-                    }
-            }
             .securityContextRepository(securityContextRepository())
             .build()
     }
